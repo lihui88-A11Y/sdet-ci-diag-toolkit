@@ -1,140 +1,164 @@
-# SDET CI & Diagnostic Toolkit（测开高频排障与质量防呆工具箱）
+# SDET CI & Diagnostic Toolkit：测试开发日常排障与防假绿工具箱
 
 [![CI](https://github.com/lihui88-A11Y/sdet-ci-diag-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/lihui88-A11Y/sdet-ci-diag-toolkit/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 
-> **一句话看懂这个项目**：这是一套面向测试开发（SDET）日常工程痛点的**Python 自动化排障与质量校验工具集**——解决“CI 日志报错被掩盖”、“改代码不知道该测啥 / 怕人删断言假绿”、“异步测试挂了不清理资源”、“报告缺证据也敢写 PASS”四大实际问题。
-
----
-
-## 一、新人秒懂：这 4 个工具分别解决什么麻烦？
-
-| 工具模块 | 日常工作里遇到什么麻烦？ | 这个工具具体怎么帮你？ |
-| --- | --- | --- |
-| **1. CI 首错日志定位器**<br>`ci_diag/` | 跑完 CI 挂了，日志里既有第 3 行的业务断言失败，又有末尾的“上传 JUnit 报告失败 502”。很多粗暴的脚本只取最后一行报错，害你去查上传服务。 | 按优先级扫描日志，**锁死第一个真正的根因失败**（产品断言 / 环境超时 / 脚本语法错误），绝不被末尾的上传/清理失败掩盖；证据不足时诚实返回 `unknown`。 |
-| **2. 变更影响与“假绿”检查**<br>`change_impact/` | 别人只改了两行 `README.md`，却要跑全量数据库回归；或者有人为了“让 CI 变绿”，偷偷在 PR 里删掉 `assert`、加上 `@pytest.mark.skip`。 | 解析 `git diff`：① 按路径映射最小回归集（改文档不触发 DB 回归）；② **抓假绿红线**：只要 diff 里出现删断言、加 skip、空 `except Exception`，立刻报警。 |
-| **3. 异步测试必清理示范**<br>`tests/test_async_fixture_cleanup.py` | 异步创建接口返回 `202` 后轮询超时，或者中间断言失败抛异常，结果测试脚本直接退出，在环境里留下一堆删不掉的测试脏数据。 | 在本地轻量 HTTP 靶场（`OrderApp`）上演示**有界轮询（不死等）+ `try...finally` 异常必清理资源**，哪怕订单卡在 `Pending` 也会自动触发 `DELETE` 并验证到达 `Deleted`。 |
-| **4. 防假 PASS HTML 缺陷报告 + UI 探针**<br>`ui_reporter/` | 手工或 AI 写的报告，经常出现“只点了按钮、没验证最终状态就写 PASS”，或者界面显示“创建成功”但后端其实还卡在 `Pending`。 | ① 交互页面 `/ui` + `browser_probe.py`（支持 Playwright）：对比界面提示与后端终态；② 只要缺少 `terminal_state`（终态）或 `observations`，强制降级为 `PARTIAL` 或 `UNKNOWN` 并防 XSS。 |
-| **5. 约束组合测试矩阵生成器**<br>`matrix_designer/` | 参数一多笛卡尔积爆炸，且总有人写出“停机虚机热迁移”“未开 IOMMU 透传”这类无效用例。 | 实现 2-wise（Pairwise）组合算法 + 业务约束剪枝：自动剔除非法组合、保证 100% 有效两两参数覆盖，同时显著压缩用例数。 |
+> **一句话**：测试开发每天都会遇到的 5 个麻烦——CI 报错被掩盖、不知道改了代码该测什么、有人偷偷删断言让 CI 变绿、测试挂了不清理、用例组合爆炸——这里各用一个小工具解决。
+> 全部只用 Python 标准库，`git clone` 后不用安装任何东西就能跑。
 
 ---
 
-## 二、零基础 3 分钟运行体验（无需第三方库）
+## 目录
 
-**环境要求**：Python 3.10+，零第三方依赖，`git clone` 后直接运行：
+1. [5 个工具一览](#一5-个工具一览)
+2. [30 秒跑起来](#二30-秒跑起来)
+3. [每个工具的效果演示](#三每个工具的效果演示)
+4. [我该从哪里开始看](#四我该从哪里开始看)
+5. [完整目录结构](#五完整目录结构)
+6. [术语小词典](#六术语小词典给新人)
+7. [说明](#七说明)
 
-### 1. 一键运行全部 9 项自动化测试
+---
+
+## 一、5 个工具一览
+
+| # | 工具 | 你遇到的麻烦 | 工具怎么帮你 | 详细说明 |
+| --- | --- | --- | --- | --- |
+| 1 | 🔍 **CI 首错定位**<br>[`ci_diag/`](ci_diag/) | CI 挂了，日志里第 3 行是真正的测试失败，最后一行是“上传报告失败 502”。只看最后一行就会查错方向 | 找出**第一个真正的失败**并分类（产品问题 / 环境问题 / 脚本问题），后面的上传、打包失败只作为次要信息；证据不够时老实说 `unknown` | [ci_diag/README.md](ci_diag/README.md) |
+| 2 | 🧭 **改动影响与假绿检测**<br>[`change_impact/`](change_impact/) | 只改了 README 却跑了全量数据库回归；或者有人在 PR 里删掉断言、加上 `skip`，让 CI 假装变绿 | 根据 `git diff` 推荐该跑哪些测试；发现删断言、加 `skip`、吞掉所有异常时立刻报警 | [change_impact/README.md](change_impact/README.md) |
+| 3 | 🧹 **异步测试必清理**<br>[`tests/test_async_fixture_cleanup.py`](tests/test_async_fixture_cleanup.py) | 接口返回 202 后一直等不到结果，或者中途断言失败，测试直接退出，环境里留下一堆垃圾数据 | 示范“最多查 N 次就停”+“不管成功失败都在 `finally` 里清理并确认删干净” | [tests/README.md](tests/README.md) |
+| 4 | 🖥️ **界面与后端一致性 + 防假通过报告**<br>[`ui_reporter/`](ui_reporter/) | 页面显示“创建成功”，后端其实还卡着；报告里没有最终状态也敢写 PASS | 探针对比页面提示和后端真实状态；报告生成器缺少最终状态时强制降级成 `PARTIAL` / `UNKNOWN` | [ui_reporter/README.md](ui_reporter/README.md) |
+| 5 | 🧮 **组合用例生成**<br>[`matrix_designer/`](matrix_designer/) | 参数一多，组合数爆炸；还经常写出“关机的虚拟机做热迁移”这类不可能执行的用例 | 自动剔除不合法组合，用最少用例覆盖所有“两两参数组合”（Pairwise） | [matrix_designer/README.md](matrix_designer/README.md) |
+
+---
+
+## 二、30 秒跑起来
+
+要求：Python 3.10 或更高版本。
+
 ```bash
+git clone https://github.com/lihui88-A11Y/sdet-ci-diag-toolkit.git
+cd sdet-ci-diag-toolkit
+
+# 跑全部 11 个自动化测试（应看到 Ran 11 tests ... OK）
 python3 -m unittest discover -s tests -v
-```
-你会看到 4 个测试文件共 9 条测试全部 `OK`：
-- `tests/test_ci_diag.py`：验证上传报错不掩盖前序断言失败、区分环境/脚本失败、日志不全时返回 `unknown`；
-- `tests/test_change_impact.py`：验证改文档不触发回归、识别删断言/`@skip` 风险、API+SQL 映射；
-- `tests/test_async_fixture_cleanup.py`：验证正常订单与卡死订单在 `finally` 中都会完成清理到达 `Deleted`；
-- `tests/test_ui_reporter.py`：验证缺少终态时禁止标 `PASS`，以及 `<script>` 注入被正确转义。
 
-### 2. 亲自试用“CI 首错日志定位器”
-看看这份故意把“产品断言失败”和“最后上传报告 502 失败”混在一起的样本日志 [`ci_diag/samples/masked_upload_failure.log`](ci_diag/samples/masked_upload_failure.log)：
-```text
-[2026-12-10 02:11:15] stage=api-tests running tests/test_orders.py
-[2026-12-10 02:11:18] FAILED tests/test_orders.py::test_create_order - AssertionError: Expected Active got Pending
-[2026-12-10 02:11:22] stage=publish junit upload error: HTTP 502 Bad Gateway
-[2026-12-10 02:11:22] pipeline exit code 1
-```
-运行命令：
-```bash
+# 逐个试用工具
 python3 -m ci_diag.parser ci_diag/samples/masked_upload_failure.log
+python3 -m change_impact.mapper --diff change_impact/samples/weakened_assertion.diff --map change_impact/samples/feature_map.json
+python3 -m matrix_designer.pairwise --spec matrix_designer/samples/vm_passthrough_constraints.json
 ```
-输出会精准指出第 3 行的业务断言失败才是 `first_failure`，第 5 行的 502 只是 `secondary_signals`：
+
+---
+
+## 三、每个工具的效果演示
+
+### 3.1 CI 首错定位：不被最后一行误导
+
+输入日志（[`ci_diag/samples/masked_upload_failure.log`](ci_diag/samples/masked_upload_failure.log)）：
+
+```text
+[02:11:15] stage=api-tests running tests/test_orders.py
+[02:11:18] FAILED tests/test_orders.py::test_create_order - AssertionError: Expected Active got Pending   ← 真正的问题
+[02:11:22] stage=publish junit upload error: HTTP 502 Bad Gateway                                           ← 只是后果
+[02:11:22] pipeline exit code 1
+```
+
+工具输出（节选）：
+
 ```json
 {
   "status": "failed",
   "category": "product_assertion",
-  "first_failure": {
-    "line": 3,
-    "category": "product_assertion",
-    "text": "[2026-12-10 02:11:18] FAILED tests/test_orders.py::test_create_order - AssertionError: Expected Active got Pending"
-  },
-  "secondary_signals": [
-    {
-      "line": 5,
-      "category": "ci_packaging",
-      "text": "[2026-12-10 02:11:22] stage=publish junit upload error: HTTP 502 Bad Gateway"
-    }
-  ],
+  "first_failure": {"line": 3, "text": "... AssertionError: Expected Active got Pending"},
+  "secondary_signals": [{"line": 5, "category": "ci_packaging", "text": "... junit upload error: HTTP 502 ..."}],
   "confidence": "high"
 }
 ```
 
-### 3. 亲自试用“Diff 变更风险与假绿检测器”
-看看这份故意删掉断言又加上 `@pytest.mark.skip` 的样本 diff [`change_impact/samples/weakened_assertion.diff`](change_impact/samples/weakened_assertion.diff)：
-```bash
-python3 -m change_impact.mapper --diff change_impact/samples/weakened_assertion.diff --map change_impact/samples/feature_map.json
-```
-输出会在 `false_green_warnings` 中直接抓出两条作弊风险：
+### 3.2 假绿检测：抓住“为了变绿删断言”
+
+输入 diff（[`change_impact/samples/weakened_assertion.diff`](change_impact/samples/weakened_assertion.diff)）把 `assert order["state"] == "Active"` 删了，还加了 `@pytest.mark.skip`。工具输出：
+
 ```json
-{
-  "changed_files": ["tests/test_orders.py"],
-  "recommended_suites": [],
-  "requires_db_migration": false,
-  "false_green_warnings": [
-    {
-      "file": "tests/test_orders.py",
-      "risk": "assertion_removed",
-      "line": "-    assert order[\"state\"] == \"Active\""
-    },
-    {
-      "file": "tests/test_orders.py",
-      "risk": "test_skipped",
-      "line": "+@pytest.mark.skip(reason=\"flaky in ci\")"
-    }
-  ]
-}
-```
-你也可以换用只改文档的 diff 再试一次，确认它不会误报回归或数据库迁移：
-```bash
-python3 -m change_impact.mapper --diff change_impact/samples/docs_only.diff --map change_impact/samples/feature_map.json
+"false_green_warnings": [
+  {"risk": "assertion_removed", "line": "-    assert order[\"state\"] == \"Active\""},
+  {"risk": "test_skipped",      "line": "+@pytest.mark.skip(reason=\"flaky in ci\")"}
+]
 ```
 
-### 4. 亲自试用“约束组合测试矩阵生成器”
-以云计算“虚机状态 × IOMMU × 透传模式 × 操作动作”为例（全组合 24 条，其中多条属于非法操作）：
-```bash
-python3 -m matrix_designer.pairwise --spec matrix_designer/samples/vm_passthrough_constraints.json
-```
-输出会展示：自动剔除非法组合后（`pruned_invalid_count`），用极少用例达到 `pair_coverage: 1.0`（100% 两两参数覆盖）。
+### 3.3 组合用例：24 种组合压缩到 7 条
+
+以“虚拟机状态 × IOMMU 开关 × 设备直通 × 操作”为例：
+
+| 指标 | 数值 | 含义 |
+| --- | --- | --- |
+| 全部组合 | 24 | 2 × 2 × 2 × 3 |
+| 不合法组合（自动剔除） | 13 | 例如“没开 IOMMU 却要直通”“关机状态做热迁移” |
+| 合法组合 | 11 | |
+| **最终生成用例** | **7** | |
+| 两两组合覆盖率 | 100% | 任意两个参数的所有合法取值搭配都至少出现一次 |
+
+### 3.4 界面与后端一致性
+
+本地起一个带按钮的页面 `/ui`，点“创建订单”后页面显示 `Created:xxx`，但后端订单其实卡在 `Pending`。探针会判定 `FAIL`，并生成 HTML 报告。安装了 Playwright 时用真浏览器操作，没装时自动退回 HTTP 方式验证同样的逻辑。
 
 ---
 
-## 三、目录与文件说明（新人导览）
+## 四、我该从哪里开始看
+
+| 你是谁 | 建议路线 | 预计时间 |
+| --- | --- | --- |
+| **只想快速了解** | 看“5 个工具一览”→ 跑一遍“30 秒跑起来” | 5 分钟 |
+| **面试官** | [`ci_diag/parser.py`](ci_diag/parser.py)（首错优先级逻辑）→ [`change_impact/mapper.py`](change_impact/mapper.py)（假绿规则）→ [`tests/test_async_fixture_cleanup.py`](tests/test_async_fixture_cleanup.py)（清理写法） | 15 分钟 |
+| **想用到自己项目** | 替换各工具 `samples/` 里的样例为你的真实日志、diff、参数表 | 30 分钟 |
+
+---
+
+## 五、完整目录结构
 
 ```text
 sdet-ci-diag-toolkit/
-├── .github/workflows/ci.yml              # GitHub Actions：每次 push 在 Python 3.10/3.12 自动跑完 11 项测试与 CLI
-├── ci_diag/                              # 【模块 1】CI 首错日志定位器
-│   ├── parser.py                         # 核心解析与分类逻辑（diagnose_log + CLI）
-│   └── samples/                          # 5 份典型样本日志（掩盖失败、环境超时、脚本错误、未知退出、全绿）
-├── change_impact/                        # 【模块 2】Git Diff 变更映射与假绿检测
-│   ├── mapper.py                         # diff 解析、回归集合映射、删断言/加 skip 告警（analyze_diff + CLI）
-│   └── samples/                          # feature_map.json 与 3 份 diff 样本（纯文档、削弱断言、API+建表）
-├── ui_reporter/                          # 【模块 3】本地异步靶场（/ui）、UI 探针与缺陷报告生成器
-│   ├── demo_app.py                       # 127.0.0.1 临时 HTTP 订单服务（含 /ui 与 stuck=True 模拟）
-│   ├── browser_probe.py                  # Playwright/HTTP UI 探针：核对前端提示与后端终态一致性
-│   └── report_html.py                    # 单文件 HTML 报告生成器（缺终态强制降级 Partial/Unknown + 防 XSS）
-├── matrix_designer/                      # 【模块 4】Pairwise 约束组合测试矩阵生成器
-│   ├── pairwise.py                       # 2-wise 组合算法 + 业务约束剪枝（generate_pairwise_matrix + CLI）
-│   └── samples/                          # vm_passthrough_constraints.json 云计算约束示例
-├── tests/                                # 【模块 5】自动化测试与异步清理示范
-│   ├── test_ci_diag.py                   # CI 日志解析测试
-│   ├── test_change_impact.py             # Diff 映射与假绿检测测试
-│   ├── test_async_fixture_cleanup.py     # 异步轮询与 finally 异常清理测试
-│   ├── test_ui_reporter.py               # 报告状态门禁与 HTML 转义测试
-│   ├── test_ui_browser_probe.py          # UI 页面与后端终态不一致探针测试
-│   └── test_matrix_designer.py           # 组合矩阵剪枝与 100% 两两覆盖测试
-├── pyproject.toml                        # 项目元信息与 pytest 配置
-└── README.md                             # 本说明文档
+├── ci_diag/                          # 🔍 CI 首错定位
+│   ├── parser.py                     #    识别规则 + 优先级 + 命令行
+│   └── samples/                      #    5 份样例日志
+├── change_impact/                    # 🧭 改动影响与假绿检测
+│   ├── mapper.py                     #    diff 解析 + 回归推荐 + 假绿规则 + 命令行
+│   └── samples/                      #    路径映射表 + 3 份样例 diff
+├── ui_reporter/                      # 🖥️ 界面一致性探针 + 报告生成
+│   ├── demo_app.py                   #    本机订单服务（含 /ui 页面，可模拟卡住）
+│   ├── browser_probe.py              #    界面 vs 后端一致性探针（Playwright 可选）
+│   └── report_html.py                #    防假通过的 HTML 报告生成器
+├── matrix_designer/                  # 🧮 组合用例生成
+│   ├── pairwise.py                   #    Pairwise 算法 + 约束剪枝 + 命令行
+│   └── samples/                      #    虚拟机直通场景参数与约束
+├── tests/                            # ✅ 11 个自动化测试（含 🧹 异步必清理示范）
+├── .github/workflows/ci.yml          # 每次提交自动在 Python 3.10 / 3.12 上运行
+└── pyproject.toml
 ```
 
 ---
 
-## 四、说明
+## 六、术语小词典（给新人）
 
-本仓库全部使用独立编写的合成服务与脱敏样本数据，不依赖任何内部系统或账号凭据。
+| 术语 | 大白话解释 |
+| --- | --- |
+| **CI** | 持续集成。每次提交代码，机器自动编译、跑测试，告诉你有没有改坏 |
+| **首错 / 根因** | 第一个真正出问题的地方。后面的报错往往只是连锁反应 |
+| **假绿** | CI 显示通过，但其实是因为检查被删掉或跳过了，不是真的没问题 |
+| **断言（assert）** | 测试里的检查点，比如“订单状态必须是 Active”。删掉断言，测试就永远不会失败 |
+| **git diff** | 代码改动对比，`-` 开头是删掉的行，`+` 开头是新增的行 |
+| **HTTP 202** | 服务器说“收到了，正在处理”，不代表已经处理完 |
+| **有界轮询** | 隔一会儿查一次结果，但最多查 N 次，避免无限等待 |
+| **finally** | Python 里“无论成功还是出错都一定会执行”的代码块，适合放清理逻辑 |
+| **Pairwise（两两组合）** | 不测所有组合，只保证任意两个参数的取值搭配都被测到。研究表明大多数缺陷由一两个参数的组合触发 |
+| **XSS** | 把恶意脚本塞进网页。生成 HTML 报告时要转义，防止报告本身被注入 |
+| **Playwright** | 用代码控制浏览器自动点击、输入、截图的工具 |
+
+---
+
+## 七、说明
+
+- 全部使用独立编写的合成服务与脱敏样例数据，不依赖任何内部系统或账号。
+- 规则是演示级的（正则匹配、路径前缀映射），用到真实项目时需要按自己的日志格式和代码结构扩充规则。
