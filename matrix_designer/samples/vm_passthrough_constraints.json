@@ -1,0 +1,14 @@
+{
+  "parameters": {
+    "vm_state": ["Stopped", "Running"],
+    "iommu": ["enabled", "disabled"],
+    "device_mode": ["none", "passthrough"],
+    "action": ["start", "attach_device", "live_migrate"]
+  },
+  "forbidden": [
+    {"iommu": "disabled", "device_mode": "passthrough"},
+    {"vm_state": "Stopped", "action": "live_migrate"},
+    {"vm_state": "Running", "action": "start"},
+    {"device_mode": "passthrough", "action": "live_migrate"}
+  ]
+}

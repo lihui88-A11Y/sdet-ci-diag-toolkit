@@ -13,7 +13,8 @@
 | **1. CI 首错日志定位器**<br>`ci_diag/` | 跑完 CI 挂了，日志里既有第 3 行的业务断言失败，又有末尾的“上传 JUnit 报告失败 502”。很多粗暴的脚本只取最后一行报错，害你去查上传服务。 | 按优先级扫描日志，**锁死第一个真正的根因失败**（产品断言 / 环境超时 / 脚本语法错误），绝不被末尾的上传/清理失败掩盖；证据不足时诚实返回 `unknown`。 |
 | **2. 变更影响与“假绿”检查**<br>`change_impact/` | 别人只改了两行 `README.md`，却要跑全量数据库回归；或者有人为了“让 CI 变绿”，偷偷在 PR 里删掉 `assert`、加上 `@pytest.mark.skip`。 | 解析 `git diff`：① 按路径映射最小回归集（改文档不触发 DB 回归）；② **抓假绿红线**：只要 diff 里出现删断言、加 skip、空 `except Exception`，立刻报警。 |
 | **3. 异步测试必清理示范**<br>`tests/test_async_fixture_cleanup.py` | 异步创建接口返回 `202` 后轮询超时，或者中间断言失败抛异常，结果测试脚本直接退出，在环境里留下一堆删不掉的测试脏数据。 | 在本地轻量 HTTP 靶场（`OrderApp`）上演示**有界轮询（不死等）+ `try...finally` 异常必清理资源**，哪怕订单卡在 `Pending` 也会自动触发 `DELETE` 并验证到达 `Deleted`。 |
-| **4. 防假 PASS HTML 缺陷报告**<br>`ui_reporter/` | 手工或 AI 写的报告，经常出现“只点了按钮、没验证最终状态就写 PASS”，或者把带 `<script>` 的脏数据直接拼进 HTML。 | 提供自包含单文件 HTML 报告生成器：只要缺少 `terminal_state`（终态）或 `observations`（观察步骤），**代码强制把 Verdict 降级为 `PARTIAL` 或 `UNKNOWN`**，并对所有字段做 HTML 转义防 XSS。 |
+| **4. 防假 PASS HTML 缺陷报告 + UI 探针**<br>`ui_reporter/` | 手工或 AI 写的报告，经常出现“只点了按钮、没验证最终状态就写 PASS”，或者界面显示“创建成功”但后端其实还卡在 `Pending`。 | ① 交互页面 `/ui` + `browser_probe.py`（支持 Playwright）：对比界面提示与后端终态；② 只要缺少 `terminal_state`（终态）或 `observations`，强制降级为 `PARTIAL` 或 `UNKNOWN` 并防 XSS。 |
+| **5. 约束组合测试矩阵生成器**<br>`matrix_designer/` | 参数一多笛卡尔积爆炸，且总有人写出“停机虚机热迁移”“未开 IOMMU 透传”这类无效用例。 | 实现 2-wise（Pairwise）组合算法 + 业务约束剪枝：自动剔除非法组合、保证 100% 有效两两参数覆盖，同时显著压缩用例数。 |
 
 ---
 
@@ -94,27 +95,40 @@ python3 -m change_impact.mapper --diff change_impact/samples/weakened_assertion.
 python3 -m change_impact.mapper --diff change_impact/samples/docs_only.diff --map change_impact/samples/feature_map.json
 ```
 
+### 4. 亲自试用“约束组合测试矩阵生成器”
+以云计算“虚机状态 × IOMMU × 透传模式 × 操作动作”为例（全组合 24 条，其中多条属于非法操作）：
+```bash
+python3 -m matrix_designer.pairwise --spec matrix_designer/samples/vm_passthrough_constraints.json
+```
+输出会展示：自动剔除非法组合后（`pruned_invalid_count`），用极少用例达到 `pair_coverage: 1.0`（100% 两两参数覆盖）。
+
 ---
 
 ## 三、目录与文件说明（新人导览）
 
 ```text
 sdet-ci-diag-toolkit/
-├── .github/workflows/ci.yml              # GitHub Actions：每次 push 在 Python 3.10/3.12 自动跑完 9 项测试与 CLI
+├── .github/workflows/ci.yml              # GitHub Actions：每次 push 在 Python 3.10/3.12 自动跑完 11 项测试与 CLI
 ├── ci_diag/                              # 【模块 1】CI 首错日志定位器
 │   ├── parser.py                         # 核心解析与分类逻辑（diagnose_log + CLI）
 │   └── samples/                          # 5 份典型样本日志（掩盖失败、环境超时、脚本错误、未知退出、全绿）
 ├── change_impact/                        # 【模块 2】Git Diff 变更映射与假绿检测
 │   ├── mapper.py                         # diff 解析、回归集合映射、删断言/加 skip 告警（analyze_diff + CLI）
 │   └── samples/                          # feature_map.json 与 3 份 diff 样本（纯文档、削弱断言、API+建表）
-├── ui_reporter/                          # 【模块 3】本地异步靶场与缺陷报告生成器
-│   ├── demo_app.py                       # 127.0.0.1 临时 HTTP 订单服务（支持模拟 stuck=True 卡在 Pending）
+├── ui_reporter/                          # 【模块 3】本地异步靶场（/ui）、UI 探针与缺陷报告生成器
+│   ├── demo_app.py                       # 127.0.0.1 临时 HTTP 订单服务（含 /ui 与 stuck=True 模拟）
+│   ├── browser_probe.py                  # Playwright/HTTP UI 探针：核对前端提示与后端终态一致性
 │   └── report_html.py                    # 单文件 HTML 报告生成器（缺终态强制降级 Partial/Unknown + 防 XSS）
-├── tests/                                # 【模块 4】自动化测试与异步清理示范
+├── matrix_designer/                      # 【模块 4】Pairwise 约束组合测试矩阵生成器
+│   ├── pairwise.py                       # 2-wise 组合算法 + 业务约束剪枝（generate_pairwise_matrix + CLI）
+│   └── samples/                          # vm_passthrough_constraints.json 云计算约束示例
+├── tests/                                # 【模块 5】自动化测试与异步清理示范
 │   ├── test_ci_diag.py                   # CI 日志解析测试
 │   ├── test_change_impact.py             # Diff 映射与假绿检测测试
 │   ├── test_async_fixture_cleanup.py     # 异步轮询与 finally 异常清理测试
-│   └── test_ui_reporter.py               # 报告状态门禁与 HTML 转义测试
+│   ├── test_ui_reporter.py               # 报告状态门禁与 HTML 转义测试
+│   ├── test_ui_browser_probe.py          # UI 页面与后端终态不一致探针测试
+│   └── test_matrix_designer.py           # 组合矩阵剪枝与 100% 两两覆盖测试
 ├── pyproject.toml                        # 项目元信息与 pytest 配置
 └── README.md                             # 本说明文档
 ```

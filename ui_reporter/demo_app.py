@@ -1,9 +1,31 @@
-"""Local synthetic async web service for testing bounded polling and resource cleanup."""
+"""Local synthetic async web service for testing bounded polling, UI state mismatch, and cleanup."""
 
 import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 from uuid import uuid4
+
+UI_HTML = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Synthetic Order Lab</title></head>
+<body>
+  <h1>Synthetic Order Lab</h1>
+  <button id="create-btn" type="button">Create Order</button>
+  <label><input id="stuck-toggle" type="checkbox"> Simulate stuck task</label>
+  <div id="ui-status">idle</div>
+  <script>
+    document.getElementById('create-btn').addEventListener('click', async () => {
+      const stuck = document.getElementById('stuck-toggle').checked;
+      const resp = await fetch('/orders', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({stuck})
+      });
+      const data = await resp.json();
+      document.getElementById('ui-status').textContent = 'Created:' + data.order_id;
+    });
+  </script>
+</body></html>
+"""
 
 
 class OrderApp(ThreadingHTTPServer):
@@ -27,8 +49,8 @@ class OrderHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
-        if path == "/":
-            return self._send(200, "<html><body><h1>Synthetic Order Lab</h1></body></html>", "text/html")
+        if path in ("/", "/ui"):
+            return self._send(200, UI_HTML, "text/html")
         if path.startswith("/tasks/"):
             tid = path.removeprefix("/tasks/")
             task = self.server.tasks.get(tid)

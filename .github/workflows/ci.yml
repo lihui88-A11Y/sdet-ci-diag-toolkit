@@ -23,3 +23,5 @@ jobs:
         run: python3 -m ci_diag.parser ci_diag/samples/masked_upload_failure.log
       - name: Run diff impact analyzer CLI
         run: python3 -m change_impact.mapper --diff change_impact/samples/weakened_assertion.diff --map change_impact/samples/feature_map.json
+      - name: Run pairwise matrix designer CLI
+        run: python3 -m matrix_designer.pairwise --spec matrix_designer/samples/vm_passthrough_constraints.json

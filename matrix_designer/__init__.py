@@ -1,0 +1,1 @@
+"""Pairwise combinatorial test designer package."""
