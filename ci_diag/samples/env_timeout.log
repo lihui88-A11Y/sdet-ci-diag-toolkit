@@ -1,0 +1,3 @@
+[2026-12-10 03:00:00] stage=setup connecting to staging endpoint
+[2026-12-10 03:00:15] ConnectionRefusedError: [Errno 61] Connection refused to 127.0.0.1:19000
+[2026-12-10 03:00:16] pipeline exit code 1

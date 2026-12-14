@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sdet-ci-diag-toolkit"
+version = "0.1.0"
+description = "SDET engineering toolkit for CI first-failure diagnosis, diff risk mapping, async cleanup verification, and HTML defect reporting."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-v"

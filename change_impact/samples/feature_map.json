@@ -1,0 +1,7 @@
+{
+  "rules": [
+    {"prefixes": ["api/", "orders/"], "suites": ["tests/api/test_orders.py"], "db_migration": false},
+    {"prefixes": ["migrations/", "db/"], "suites": ["tests/db/test_schema_sync.py"], "db_migration": true},
+    {"prefixes": ["ui/"], "suites": ["tests/ui/test_checkout.py"], "db_migration": false}
+  ]
+}

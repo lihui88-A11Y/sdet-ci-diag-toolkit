@@ -1,0 +1,3 @@
+[2026-12-10 04:00:00] stage=lint ok
+[2026-12-10 04:00:05] ModuleNotFoundError: No module named 'missing_helper'
+[2026-12-10 04:00:05] pipeline exit code 1

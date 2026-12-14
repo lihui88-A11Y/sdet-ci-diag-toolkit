@@ -1,0 +1,6 @@
+[2026-12-10 02:11:01] stage=setup status=ok
+[2026-12-10 02:11:15] stage=api-tests running tests/test_orders.py
+[2026-12-10 02:11:18] FAILED tests/test_orders.py::test_create_order - AssertionError: Expected Active got Pending
+[2026-12-10 02:11:19] stage=teardown completed
+[2026-12-10 02:11:22] stage=publish junit upload error: HTTP 502 Bad Gateway
+[2026-12-10 02:11:22] pipeline exit code 1

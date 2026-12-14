@@ -1,0 +1,11 @@
+diff --git a/api/orders.py b/api/orders.py
+--- a/api/orders.py
++++ b/api/orders.py
+@@ -1,2 +1,3 @@
+ def create_order():
+     return 202
+diff --git a/migrations/002_add_state.sql b/migrations/002_add_state.sql
+--- a/migrations/002_add_state.sql
++++ b/migrations/002_add_state.sql
+@@ -1 +1,2 @@
+ ALTER TABLE orders ADD COLUMN state TEXT;
