@@ -4,14 +4,14 @@
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 
-> **一句话**：测试开发每天都会遇到的 5 个麻烦——CI 报错被掩盖、不知道改了代码该测什么、有人偷偷删断言让 CI 变绿、测试挂了不清理、用例组合爆炸——这里各用一个小工具解决。
+> **一句话**：测试开发每天都会遇到的 7 个工程难题 + 3 个可验证的 QA 工作流 Skill——CI 报错被掩盖、不知道改了代码该测什么、有人偷偷删断言让 CI 变绿、AI 写的测试藏着死循环/无超时/吞异常、性能均值好看却掩盖 P99 尾延迟与错包、测试挂了不清理、用例组合爆炸——这里各用一个小工具解决。
 > 全部只用 Python 标准库，`git clone` 后不用安装任何东西就能跑。
 
 ---
 
 ## 目录
 
-1. [5 个工具一览](#一5-个工具一览)
+1. [7 个核心工具 + 3 个 QA Skill 一览](#一7-个核心工具--3-个-qa-skill-一览)
 2. [30 秒跑起来](#二30-秒跑起来)
 3. [每个工具的效果演示](#三每个工具的效果演示)
 4. [我该从哪里开始看](#四我该从哪里开始看)
@@ -21,7 +21,7 @@
 
 ---
 
-## 一、5 个工具一览
+## 一、7 个核心工具 + 3 个 QA Skill 一览
 
 | # | 工具 | 你遇到的麻烦 | 工具怎么帮你 | 详细说明 |
 | --- | --- | --- | --- | --- |
@@ -30,6 +30,9 @@
 | 3 | 🧹 **异步测试必清理**<br>[`tests/test_async_fixture_cleanup.py`](tests/test_async_fixture_cleanup.py) | 接口返回 202 后一直等不到结果，或者中途断言失败，测试直接退出，环境里留下一堆垃圾数据 | 示范“最多查 N 次就停”+“不管成功失败都在 `finally` 里清理并确认删干净” | [tests/README.md](tests/README.md) |
 | 4 | 🖥️ **界面与后端一致性 + 防假通过报告**<br>[`ui_reporter/`](ui_reporter/) | 页面显示“创建成功”，后端其实还卡着；报告里没有最终状态也敢写 PASS | 探针对比页面提示和后端真实状态；报告生成器缺少最终状态时强制降级成 `PARTIAL` / `UNKNOWN` | [ui_reporter/README.md](ui_reporter/README.md) |
 | 5 | 🧮 **组合用例生成**<br>[`matrix_designer/`](matrix_designer/) | 参数一多，组合数爆炸；还经常写出“关机的虚拟机做热迁移”这类不可能执行的用例 | 自动剔除不合法组合，用最少用例覆盖所有“两两参数组合”（Pairwise） | [matrix_designer/README.md](matrix_designer/README.md) |
+| 6 | 🧑‍⚖️ **AST 测试代码审查器**<br>[`test_reviewer/`](test_reviewer/) | 只查注释和格式的脚本放过了 AI 测试里的死循环、`requests` 无超时、硬编码私网 IP/密码、吞异常、只看 202 状态码 | 用 Python `ast` 抓出 7 类真正会导致 CI 挂死、泄密或假通过的代码缺陷，`--strict` 直接返回退出码 2 拦截 | [test_reviewer/README.md](test_reviewer/README.md) |
+| 7 | 📈 **性能对比与结论护栏**<br>[`perf_analyzer/`](perf_analyzer/) | 物理机 vs 虚拟机直通对比只看均值 99% 就写“无损 PASS”，漏掉小包 P99 尾延迟暴涨、网卡错包和 CPU 降频 | 计算均值、CV%、P50/P95/P99，检查错包增量与测后速率恢复；异常或缺阈值时降级 `COMPLETED_WITH_LIMITATIONS` 并附加禁止夸大声明的 `claim_guards` | [perf_analyzer/README.md](perf_analyzer/README.md) |
+| + | 🧩 **可执行 QA Skills**<br>[`skills/`](skills/) | 团队沉淀的规范如果只是几页文档，AI 读完就忘、无法验证 | 脱敏优化 3 个工程 Skill（用例评审 / 可靠测试编写 / 三视角测试计划评审），每个都带本地可跑 `verify.sh` 自检 | [skills/README.md](skills/README.md) |
 
 ---
 
@@ -41,13 +44,20 @@
 git clone https://github.com/lihui88-A11Y/sdet-ci-diag-toolkit.git
 cd sdet-ci-diag-toolkit
 
-# 跑全部 11 个自动化测试（应看到 Ran 11 tests ... OK）
+# 跑全部 20 个自动化测试（应看到 Ran 20 tests ... OK）
 python3 -m unittest discover -s tests -v
 
 # 逐个试用工具
 python3 -m ci_diag.parser ci_diag/samples/masked_upload_failure.log
 python3 -m change_impact.mapper --diff change_impact/samples/weakened_assertion.diff --map change_impact/samples/feature_map.json
 python3 -m matrix_designer.pairwise --spec matrix_designer/samples/vm_passthrough_constraints.json
+python3 -m test_reviewer.reviewer test_reviewer/samples/bad_ai_test.py
+python3 -m perf_analyzer.analyzer --input perf_analyzer/samples/synthetic_10g_runs.json
+
+# 验证 3 个 QA Skill 自检脚本
+bash skills/review-automation-cases/verify.sh
+bash skills/write-reliable-tests/verify.sh
+bash skills/review-test-plan/verify.sh
 ```
 
 ---
@@ -104,15 +114,29 @@ python3 -m matrix_designer.pairwise --spec matrix_designer/samples/vm_passthroug
 
 本地起一个带按钮的页面 `/ui`，点“创建订单”后页面显示 `Created:xxx`，但后端订单其实卡在 `Pending`。探针会判定 `FAIL`，并生成 HTML 报告。安装了 Playwright 时用真浏览器操作，没装时自动退回 HTTP 方式验证同样的逻辑。
 
+### 3.5 AST 测试代码审查：抓“格式合规但藏了 6 个坑”的脚本
+
+`test_reviewer/samples/bad_ai_test.py` 有 docstring、用了 `requests.Session()`，只看表面规则全绿；用 AST 审查器立刻抓出：
+- 无界 `while True` 轮询（`UNBOUNDED_LOOP`）
+- 3 处 HTTP 请求未传 `timeout=`（`MISSING_HTTP_TIMEOUT`）
+- 硬编码私网 IP 与凭证（`HARDCODED_SECRET_OR_IP`）
+- 只断言 `status_code == 202`（`STATUS_CODE_ONLY`）
+- 创建资源未用 `try...finally` 保护（`MISSING_CLEANUP`）
+- `except Exception: pass` 吞掉清理异常（`SWALLOWED_EXCEPTION`）
+
+### 3.6 性能对比分析：99.2% 平均吞吐 ≠ 可以写“无损 PASS”
+
+跑 `synthetic_10g_runs.json` 时，虽然 64KB 吞吐率均值对比达到 **99.219%**，但 64B 写延迟 **P99 涨了 51.73%**、出现 1 次网卡错包增量、2 次虚拟机降频警告且无正式验收阈值。工具输出 `COMPLETED_WITH_LIMITATIONS`，并附加 `DO_NOT_CLAIM_LOSSLESS_PASSTHROUGH` 与 `DO_NOT_CLAIM_PASS_WITHOUT_ACCEPTANCE_THRESHOLD` 护栏。
+
 ---
 
 ## 四、我该从哪里开始看
 
 | 你是谁 | 建议路线 | 预计时间 |
 | --- | --- | --- |
-| **只想快速了解** | 看“5 个工具一览”→ 跑一遍“30 秒跑起来” | 5 分钟 |
-| **面试官** | [`ci_diag/parser.py`](ci_diag/parser.py)（首错优先级逻辑）→ [`change_impact/mapper.py`](change_impact/mapper.py)（假绿规则）→ [`tests/test_async_fixture_cleanup.py`](tests/test_async_fixture_cleanup.py)（清理写法） | 15 分钟 |
-| **想用到自己项目** | 替换各工具 `samples/` 里的样例为你的真实日志、diff、参数表 | 30 分钟 |
+| **只想快速了解** | 看“7 个核心工具 + 3 个 QA Skill 一览”→ 跑一遍“30 秒跑起来” | 5 分钟 |
+| **面试官** | [`test_reviewer/reviewer.py`](test_reviewer/reviewer.py)（AST 查测试缺陷）→ [`perf_analyzer/analyzer.py`](perf_analyzer/analyzer.py)（P99 / 错包 / 结论护栏）→ [`ci_diag/parser.py`](ci_diag/parser.py) → [`tests/test_async_fixture_cleanup.py`](tests/test_async_fixture_cleanup.py) | 15 分钟 |
+| **想用到自己项目** | 替换各工具 `samples/` 里的样例，或把 [`skills/`](skills/) 复制进自己的 AI 工具目录 | 30 分钟 |
 
 ---
 
@@ -133,7 +157,17 @@ sdet-ci-diag-toolkit/
 ├── matrix_designer/                  # 🧮 组合用例生成
 │   ├── pairwise.py                   #    Pairwise 算法 + 约束剪枝 + 命令行
 │   └── samples/                      #    虚拟机直通场景参数与约束
-├── tests/                            # ✅ 11 个自动化测试（含 🧹 异步必清理示范）
+├── test_reviewer/                    # 🧑‍⚖️ AST 测试代码审查器
+│   ├── reviewer.py                   #    7 条实质缺陷检测规则 + --strict CLI
+│   └── samples/                      #    坏样例 vs 好样例
+├── perf_analyzer/                    # 📈 性能对比分析与结论护栏
+│   ├── analyzer.py                   #    CV% / P99 / 错包 / 恢复校验 / 护栏
+│   └── samples/                      #    10G 反例与全达标正例
+├── skills/                           # 🧩 3 个脱敏且配可执行自检的 QA Skills
+│   ├── review-automation-cases/      #    用例 CR 规范 + verify.sh
+│   ├── write-reliable-tests/         #    高可靠异步测试编写规范 + verify.sh
+│   └── review-test-plan/             #    三视角测试计划评审 + check_plan.py
+├── tests/                            # ✅ 20 个自动化测试（含 🧹 异步必清理示范）
 ├── .github/workflows/ci.yml          # 每次提交自动在 Python 3.10 / 3.12 上运行
 └── pyproject.toml
 ```

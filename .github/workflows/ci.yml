@@ -25,3 +25,12 @@ jobs:
         run: python3 -m change_impact.mapper --diff change_impact/samples/weakened_assertion.diff --map change_impact/samples/feature_map.json
       - name: Run pairwise matrix designer CLI
         run: python3 -m matrix_designer.pairwise --spec matrix_designer/samples/vm_passthrough_constraints.json
+      - name: Run AST test code reviewer CLI
+        run: python3 -m test_reviewer.reviewer test_reviewer/samples/good_test.py --strict
+      - name: Run performance benchmark analyzer CLI
+        run: python3 -m perf_analyzer.analyzer --input perf_analyzer/samples/synthetic_10g_runs.json && python3 -m perf_analyzer.analyzer --input perf_analyzer/samples/clean_pass_runs.json --strict-pass
+      - name: Verify executable QA skills
+        run: |
+          bash skills/review-automation-cases/verify.sh
+          bash skills/write-reliable-tests/verify.sh
+          bash skills/review-test-plan/verify.sh

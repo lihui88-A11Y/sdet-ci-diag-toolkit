@@ -1,0 +1,33 @@
+{
+  "benchmark_id": "synthetic-10g-passthrough-2026",
+  "expected_repeats": 3,
+  "cv_warn_threshold_percent": 5.0,
+  "tail_warn_threshold_percent": 15.0,
+  "acceptance_threshold": null,
+  "known_environment_notes": [
+    "Host and Guest kernel versions differ across measurement runs",
+    "Requested 2.0 GHz fixed CPU governor, but frequency warnings appeared on virtual runs"
+  ],
+  "hardware_restore": {
+    "restored": true,
+    "nodes": {
+      "node-a": {"observed_rate_gbps": 20, "expected_rate_gbps": 20},
+      "node-b": {"observed_rate_gbps": 20, "expected_rate_gbps": 20}
+    }
+  },
+  "trials": [
+    {"mode": "physical", "metric": "bw_throughput", "payload_size": 65536, "unit": "Gb/s", "higher_is_better": true, "round": 1, "value": 9.81, "returncode": 0, "link_active": true, "cpu_frequency_warning": false, "counters_before": {"symbol_error": 0, "packet_seq_err": 0}, "counters_after": {"symbol_error": 0, "packet_seq_err": 0}},
+    {"mode": "physical", "metric": "bw_throughput", "payload_size": 65536, "unit": "Gb/s", "higher_is_better": true, "round": 2, "value": 9.83, "returncode": 0, "link_active": true, "cpu_frequency_warning": false, "counters_before": {"symbol_error": 0, "packet_seq_err": 0}, "counters_after": {"symbol_error": 0, "packet_seq_err": 0}},
+    {"mode": "physical", "metric": "bw_throughput", "payload_size": 65536, "unit": "Gb/s", "higher_is_better": true, "round": 3, "value": 9.80, "returncode": 0, "link_active": true, "cpu_frequency_warning": false, "counters_before": {"symbol_error": 0, "packet_seq_err": 0}, "counters_after": {"symbol_error": 0, "packet_seq_err": 0}},
+    {"mode": "virtual",  "metric": "bw_throughput", "payload_size": 65536, "unit": "Gb/s", "higher_is_better": true, "round": 1, "value": 9.75, "returncode": 0, "link_active": true, "cpu_frequency_warning": true,  "counters_before": {"symbol_error": 0, "packet_seq_err": 0}, "counters_after": {"symbol_error": 0, "packet_seq_err": 0}},
+    {"mode": "virtual",  "metric": "bw_throughput", "payload_size": 65536, "unit": "Gb/s", "higher_is_better": true, "round": 2, "value": 9.72, "returncode": 0, "link_active": true, "cpu_frequency_warning": false, "counters_before": {"symbol_error": 0, "packet_seq_err": 0}, "counters_after": {"symbol_error": 0, "packet_seq_err": 1}},
+    {"mode": "virtual",  "metric": "bw_throughput", "payload_size": 65536, "unit": "Gb/s", "higher_is_better": true, "round": 3, "value": 9.74, "returncode": 0, "link_active": true, "cpu_frequency_warning": false, "counters_before": {"symbol_error": 0, "packet_seq_err": 1}, "counters_after": {"symbol_error": 0, "packet_seq_err": 1}},
+
+    {"mode": "physical", "metric": "write_latency", "payload_size": 64, "unit": "us", "higher_is_better": false, "round": 1, "value": 2.10, "samples": [1.9, 2.0, 2.1, 2.2, 2.4], "returncode": 0, "link_active": true, "cpu_frequency_warning": false, "counters_before": {"symbol_error": 0}, "counters_after": {"symbol_error": 0}},
+    {"mode": "physical", "metric": "write_latency", "payload_size": 64, "unit": "us", "higher_is_better": false, "round": 2, "value": 2.12, "samples": [1.9, 2.0, 2.1, 2.2, 2.5], "returncode": 0, "link_active": true, "cpu_frequency_warning": false, "counters_before": {"symbol_error": 0}, "counters_after": {"symbol_error": 0}},
+    {"mode": "physical", "metric": "write_latency", "payload_size": 64, "unit": "us", "higher_is_better": false, "round": 3, "value": 2.08, "samples": [1.9, 2.0, 2.1, 2.2, 2.4], "returncode": 0, "link_active": true, "cpu_frequency_warning": false, "counters_before": {"symbol_error": 0}, "counters_after": {"symbol_error": 0}},
+    {"mode": "virtual",  "metric": "write_latency", "payload_size": 64, "unit": "us", "higher_is_better": false, "round": 1, "value": 2.28, "samples": [2.0, 2.1, 2.2, 2.5, 3.6], "returncode": 0, "link_active": true, "cpu_frequency_warning": true,  "counters_before": {"symbol_error": 0}, "counters_after": {"symbol_error": 0}},
+    {"mode": "virtual",  "metric": "write_latency", "payload_size": 64, "unit": "us", "higher_is_better": false, "round": 2, "value": 2.31, "samples": [2.0, 2.1, 2.2, 2.6, 3.8], "returncode": 0, "link_active": true, "cpu_frequency_warning": false, "counters_before": {"symbol_error": 0}, "counters_after": {"symbol_error": 0}},
+    {"mode": "virtual",  "metric": "write_latency", "payload_size": 64, "unit": "us", "higher_is_better": false, "round": 3, "value": 2.25, "samples": [2.0, 2.1, 2.2, 2.5, 3.5], "returncode": 0, "link_active": true, "cpu_frequency_warning": false, "counters_before": {"symbol_error": 0}, "counters_after": {"symbol_error": 0}}
+  ]
+}

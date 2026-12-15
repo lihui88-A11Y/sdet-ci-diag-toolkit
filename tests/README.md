@@ -5,7 +5,7 @@
 ## 运行
 
 ```bash
-python3 -m unittest discover -s tests -v        # 全部 11 个测试
+python3 -m unittest discover -s tests -v        # 全部 20 个测试
 python3 -m unittest tests.test_ci_diag -v       # 只跑某一个文件
 ```
 
@@ -19,6 +19,8 @@ python3 -m unittest tests.test_ci_diag -v       # 只跑某一个文件
 | [`test_ui_browser_probe.py`](test_ui_browser_probe.py) | 1 | 页面可打开；后端卡住时探针判定 FAIL 并写入报告 |
 | [`test_ui_reporter.py`](test_ui_reporter.py) | 2 | 缺最终状态不能标 PASS；HTML 转义防 XSS |
 | [`test_matrix_designer.py`](test_matrix_designer.py) | 1 | 剔除不合法组合；两两覆盖率 100% |
+| [`test_test_reviewer.py`](test_test_reviewer.py) | 4 | AST 捕获无界循环/无超时/硬编码 IP 密码/吞异常/只查状态码/缺清理；好样例与异步示范通过；`--strict` 退出码 |
+| [`test_perf_analyzer.py`](test_perf_analyzer.py) | 5 | 线性插值百分位；P99 退化与错包触发 `COMPLETED_WITH_LIMITATIONS` 及护栏；全达标 `PASS`；未恢复或链路断判定 `INCOMPLETE` |
 
 ## 重点：异步必清理的写法
 
